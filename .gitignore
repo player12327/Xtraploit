@@ -1,0 +1,15 @@
+.env*
+!.env.example
+.venv/
+*.sqlite*
+*.db*
+*.pyc
+__pycache__/
+.*_cache/
+dist/
+build/
+*.egg-info/
+state/
+node_modules/
+*.pem
+*.key

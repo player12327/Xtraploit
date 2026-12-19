@@ -1,0 +1,6 @@
+{
+  "id":"policy.referrer", "name":"Referrer policy", "version":"1.0.0",
+  "author":"Xtraploit", "category":"headers", "header":"referrer-policy",
+  "description":"Check the captured response for Referrer-Policy.",
+  "documentation":"Document the intended policy and set the Referrer-Policy header."
+}

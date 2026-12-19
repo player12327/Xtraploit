@@ -1,0 +1,1 @@
+{"target":"app.test","source":"Synthetic fixture","dns":["192.0.2.4"],"services":["HTTPS"],"technology":["Demo"],"headers":{"content-type":"text/html"},"tls_days":12}

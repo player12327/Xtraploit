@@ -1,0 +1,7 @@
+*
+!xtraploit
+!xtraploit/**
+!pyproject.toml
+!uv.lock
+**/__pycache__
+**/*.pyc
