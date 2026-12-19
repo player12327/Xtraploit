@@ -1,5 +1,11 @@
 name: Quality and release
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish from main, including the v prefix'
+        required: true
+        type: string
   pull_request:
   push:
     branches: [main]
@@ -37,7 +43,9 @@ jobs:
           path: dist/*
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -52,10 +60,21 @@ jobs:
           path: dist
       - name: Publish the matching prerelease
         env:
+          REQUESTED_TAG: ${{ inputs.version || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$REQUESTED_TAG" = "v$version"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # A manual run may create a new tag only on the tested commit.
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$REQUESTED_TAG" --silent; then
+              echo "Tag already exists. Use the tag workflow for an existing tag."
+              exit 1
+            fi
+            set -- --target "$GITHUB_SHA"
+          else
+            set -- --verify-tag
+          fi
           sha256sum dist/* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "Xtraploit $version" --notes-file CHANGELOG.md dist/* SHA256SUMS
+          gh release create "$REQUESTED_TAG" "$@" --prerelease --title "Xtraploit $version" --notes-file CHANGELOG.md dist/* SHA256SUMS
