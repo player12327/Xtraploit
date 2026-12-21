@@ -23,6 +23,8 @@ let token = "",
   modules = [],
   postures = [],
   inventories = [],
+  trafficRows = [],
+  triageData = null,
   submit,
   timer,
   expiry;
@@ -70,6 +72,8 @@ function login() {
   modules = [];
   postures = [];
   inventories = [];
+  trafficRows = [];
+  triageData = null;
   projects = [];
   user = null;
   submit = null;
@@ -123,7 +127,7 @@ const findings = (rows) =>
   );
 const pending = () =>
   p.jobs.filter((j) => ["queued", "running"].includes(j.status));
-const write = () => user.role !== "viewer",
+const write = () => (user.project_roles?.[String(pid)] || user.role) !== "viewer",
   admin = () => user.role === "admin";
 const metric = (k, label, v, note) =>
   `<section class="card stat"><div class="row">${icon(k)}${label}</div><b class="metric">${v}</b><p>${esc(note)}</p></section>`;
@@ -320,7 +324,7 @@ const pages = {
 };
 const groups = {
   Workspace: ["Overview", "Projects"],
-  Research: ["Assets", "Reconnaissance", "Intelligence", "Modules", "Posture", "Components"],
+  Research: ["Assets", "Reconnaissance", "Intelligence", "Modules", "Posture", "Components", "Traffic", "Triage"],
   Validation: ["Lab", "Studio", "Detection"],
   Operations: ["Campaigns", "Jobs", "Reports", "Activity"],
   System: ["Plugins", "Settings"],
@@ -481,21 +485,27 @@ async function refresh() {
   projects = data.projects;
   if (!projects.find((x) => x.id == pid)) pid = projects[0]?.id || 0;
   if (pid) {
-    const [state, registry, postureRows, inventoryRows] = await Promise.all([
+    const [state, registry, postureRows, inventoryRows, traffic, triage] = await Promise.all([
       api(path()),
       api(path() + "/modules"),
       page === "Posture" ? api(path() + "/posture") : Promise.resolve([]),
       page === "Components" ? api(path() + "/sboms") : Promise.resolve([]),
+      page === "Traffic" ? api(path() + "/traffic") : Promise.resolve([]),
+      page === "Triage" ? api(path() + "/triage") : Promise.resolve(null),
     ]);
     if (n !== sequence || token !== auth) return;
     p = state;
     modules = registry.modules;
     postures = postureRows;
     inventories = inventoryRows;
+    trafficRows = traffic;
+    triageData = triage;
   } else {
     p = null;
     postures = [];
     inventories = [];
+    trafficRows = [];
+    triageData = null;
     if (page !== "Settings") page = "Projects";
   }
   render();
@@ -949,3 +959,44 @@ async function comparison(name, endpoint, rows) {
 }
 actions.posturediff = () => comparison("Compare posture assessments", "/posture", postures);
 actions.sbomdiff = () => comparison("Compare component inventories", "/sboms", inventories);
+
+pages.Traffic = [
+  "Offline network evidence",
+  "Import a sanitized UShark projection, not packet payloads or live traffic.",
+  () => card("Traffic projections", list([...trafficRows].reverse(), (r) =>
+    '<div class="grow"><b>' + esc(r.target) + '</b><p>' + esc(r.source) +
+    ' · ' + esc(r.summary.record_count) + ' frames</p></div>' +
+    btn("Evidence", "trafficdetail:" + r.id), "No projections imported.")),
+  () => write() ? btn("Import projection", "trafficform", "primary") : "",
+];
+pages.Triage = [
+  "Evidence triage",
+  "Deterministic prioritization; candidate findings need independent verification.",
+  () => card("Review queue", list(triageData?.tasks || [], (r) =>
+    pill(r.priority) + '<div class="grow"><b>' + esc(r.reference) +
+    '</b><p>' + esc(r.target) + ' · ' + esc(r.certainty) + '</p><p>' +
+    esc(r.action) + '</p></div>', "No review tasks.")) +
+    (triageData?.truncated ? "<p>First 100 tasks shown.</p>" : ""),
+  () => btn("Anonymized AI handoff", "triagehandoff"),
+];
+actions.trafficform = () => jsonForm("Import UShark projection", "/traffic", {
+  target: p.scope[0], source: "Synthetic offline example",
+  format: "ushark-3-projection",
+  frames: [{"frame.number": 1, "frame.len": 64, "frame.protocols": "ethernet:ipv4:udp:dns"}],
+});
+actions.trafficdetail = (id) => showEvidence("Traffic projection", "/traffic/" + id);
+actions.triagehandoff = () => showEvidence("Anonymized AI handoff", "/triage/ai-handoff");
+actions.sbomstandard = () => jsonForm("Import standard component JSON", "/sboms/standard", {
+  target: p.scope[0], source: "Replace with evidence source",
+  format: "cyclonedx",
+  document: {bomFormat: "CycloneDX", components: [{purl: "pkg:pypi/example@1.0.0"}]},
+});
+pages.Components[3] = () => write()
+  ? '<div class="row">' + btn("Standard JSON", "sbomstandard") +
+    btn("Import inventory", "sbomform", "primary") + '</div>' : "";
+actions.signedform = () => jsonForm("Install signed manifest", "/plugins/signed", {
+  signer: "", manifest: {}, signature: "",
+});
+pages.Plugins[3] = () => admin()
+  ? '<div class="row">' + btn("Signed manifest", "signedform") +
+    btn("Install or upgrade", "install", "primary") + '</div>' : "";

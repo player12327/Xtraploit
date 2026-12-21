@@ -1,0 +1,4 @@
+# Optional extras; install into a dedicated environment after the locked core.
+# Resolve and audit for the deployment platform before production use.
+psycopg[binary]>=3.2,<4
+cryptography>=45,<51

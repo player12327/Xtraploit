@@ -24,6 +24,8 @@ for name in [
     "plugins",
     "posture",
     "sbom",
+    "traffic",
+    "triage",
 ]:
     groups[name] = typer.Typer(no_args_is_help=True)
     app.add_typer(groups[name], name=name)
@@ -242,7 +244,6 @@ def fixture(ctx: typer.Context):
     show(ctx, call(ctx, "/assets", evidence))
 
 
-
 @groups["posture"].command("catalog")
 def posture_catalog(ctx: typer.Context):
     show(ctx, call(ctx, "/posture/catalog"))
@@ -280,7 +281,7 @@ def posture_diff(ctx: typer.Context, baseline: int, current: int):
 def posture_sarif(ctx: typer.Context, assessment: int):
     show(ctx, call(ctx, "/posture/" + str(assessment) + "/sarif"))
 
-    
+
 @groups["sbom"].command("import")
 def sbom_import(ctx: typer.Context, file: typer.FileText):
     """Import a normalized component and advisory inventory."""
@@ -307,3 +308,91 @@ def sbom_show(ctx: typer.Context, snapshot: int):
 @groups["sbom"].command("diff")
 def sbom_diff(ctx: typer.Context, baseline: int, current: int):
     show(ctx, call(ctx, f"/sboms/diff?baseline={baseline}&current={current}"))
+
+
+def load_document(file):
+    try:
+        raw = file.read(65537)
+        if len(raw.encode("utf-8")) > 65536:
+            raise ValueError("Input exceeds 64 KiB")
+        return json.loads(raw)
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise typer.BadParameter("Expected JSON of at most 64 KiB") from exc
+
+
+@groups["traffic"].command("import")
+def traffic_import(ctx: typer.Context, target: str, file: typer.FileText):
+    """Import the three-field UShark JSON projection."""
+    data = {
+        "target": target,
+        "source": "UShark offline projection",
+        "format": "ushark-3-projection",
+        "frames": load_document(file),
+    }
+    show(ctx, call(ctx, "/traffic", data))
+
+
+@groups["traffic"].command("list")
+def traffic_list(ctx: typer.Context):
+    show(ctx, call(ctx, "/traffic"))
+
+
+@groups["traffic"].command("show")
+def traffic_show(ctx: typer.Context, snapshot: int):
+    show(ctx, call(ctx, "/traffic/" + str(snapshot)))
+
+
+@groups["sbom"].command("standard")
+def sbom_standard(
+    ctx: typer.Context, target: str, format: str, file: typer.FileText
+):
+    if format not in ("cyclonedx", "spdx"):
+        raise typer.BadParameter("Use cyclonedx or spdx")
+    show(
+        ctx,
+        call(
+            ctx,
+            "/sboms/standard",
+            {
+                "target": target,
+                "source": "Standard JSON import",
+                "format": format,
+                "document": load_document(file),
+            },
+        ),
+    )
+
+
+@groups["plugins"].command("install-signed")
+def signed_plugin(ctx: typer.Context, file: typer.FileText):
+    show(ctx, call(ctx, "/plugins/signed", load_document(file)))
+
+
+@groups["triage"].command("review")
+def review_plan(ctx: typer.Context):
+    show(ctx, call(ctx, "/triage"))
+
+
+@groups["triage"].command("handoff")
+def model_handoff(ctx: typer.Context):
+    show(ctx, call(ctx, "/triage/ai-handoff"))
+
+
+
+@app.command("migrate-postgres")
+def migrate_postgres(
+    ctx: typer.Context,
+    source: str,
+    apply: bool = typer.Option(False, "--apply"),
+):
+    """Dry-run by default; copy a stopped SQLite installation to an empty database."""
+    from .migrate import migrate
+
+    dsn = os.getenv("XTRAPLOIT_POSTGRES_DSN", "")
+    if apply and not dsn:
+        raise typer.BadParameter("Set XTRAPLOIT_POSTGRES_DSN")
+    try:
+        result = migrate(source, dsn, apply=apply)
+    except (ValueError, OSError, ImportError) as exc:
+        raise typer.BadParameter("Migration failed; check source and destination") from exc
+    show(ctx, result)

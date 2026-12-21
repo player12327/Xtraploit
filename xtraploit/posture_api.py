@@ -1,4 +1,5 @@
 """Authorized project routes for versioned offline posture assessments."""
+
 from fastapi import HTTPException, Request
 
 from .api import require, scoped
@@ -26,7 +27,10 @@ def register(app):
         with app.state.store.project(pid) as p:
             return [
                 {k: v for k, v in row.items() if k not in ("results", "evidence")}
-                | {"target": row["evidence"]["target"], "domains": row["evidence"]["domains"]}
+                | {
+                    "target": row["evidence"]["target"],
+                    "domains": row["evidence"]["domains"],
+                }
                 for row in p.get("assessments", [])
             ]
 

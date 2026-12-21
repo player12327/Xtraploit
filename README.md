@@ -23,7 +23,7 @@ Open **http://127.0.0.1:8765** and paste the key into the local sign-in form. Cr
 
 ## What ships
 
-- Seventeen dashboard views, keyboard navigation via Ctrl or Command K, contextual help and recent events.
+- Nineteen dashboard views, keyboard navigation via Ctrl or Command K, contextual help and recent events.
 - Exact project allowlists and admin, analyst and viewer roles. No default credential.
 - A searchable catalog of header-presence and certificate-renewal checks. Install or upgrade reviewed JSON manifests per project.
 - Offline DNS, services, technologies and certificate lifetime supplied by the analyst. Import CVSS, CWE, EPSS and reference metadata for a known CVE. No automated product attribution.
@@ -32,6 +32,8 @@ Open **http://127.0.0.1:8765** and paste the key into the local sign-in form. Cr
 - Project snapshots with severity, remediation, technical evidence, control outcomes and summary counts.
 - Advanced offline posture assessment with 37 controls in eight domains, coverage, reproducible evidence digests, snapshot comparisons and SARIF export.
 - Normalized software composition inventories, literal package-version advisory association, license summaries and inventory diffs. Advisory candidates are not verified vulnerabilities.
+
+See the [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md) for optional PostgreSQL, independent worker processes, UShark integration, signatures, standard inventory adapters and offline triage.
 
 See the [advanced assessment guide](docs/ADVANCED_ASSESSMENT.md) and [framework comparison](docs/FRAMEWORK_COMPARISON.md).
 

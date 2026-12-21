@@ -15,6 +15,8 @@ const paths = {
   Modules: "M12 2L2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",
   Posture: "M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6",
   Components: "M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8",
+  Traffic: "M3 7h18M15 3l4 4-4 4M3 17h18M9 13l-4 4 4 4",
+  Triage: "M4 4h16v16H4zM8 9h8M8 13h8M8 17h4",
   Lab: "M9 3h6m-5 0v7L3 21h18l-7-11V3M7 15h10",
   Studio: "M4 4h16v16H4zM10 8l6 4-6 4z",
   Detection: "M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6",

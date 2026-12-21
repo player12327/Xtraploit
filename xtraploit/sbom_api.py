@@ -1,8 +1,10 @@
 """Project-scoped software composition inventory."""
+
 from fastapi import HTTPException, Request
 
 from .api import require, scoped
 from .sbom import Inventory, compare, snapshot
+from .sbom_formats import StandardInventory, convert
 from .store import now
 
 
@@ -26,12 +28,36 @@ def register(app):
             rows.append(row)
             return row
 
+    @app.post("/api/projects/{pid}/sboms/standard")
+    async def standard(pid: int, data: StandardInventory, request: Request):
+        with app.state.store.project(
+            pid, require(request, pid), "Standard component inventory imported"
+        ) as p:
+            scoped(p, data.target)
+            try:
+                inventory, provenance = convert(data)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            rows = p.setdefault("sboms", [])
+            if len(rows) >= 40:
+                raise HTTPException(409, "Inventory quota reached")
+            row = snapshot(inventory) | {
+                "at": now(),
+                "id": len(rows) + 1,
+                "import": provenance,
+            }
+            rows.append(row)
+            return row
+
     @app.get("/api/projects/{pid}/sboms")
     async def inventories(pid: int, request: Request):
         require(request, pid)
         with app.state.store.project(pid) as p:
-            return [{k: v for k, v in r.items() if k not in ("evidence", "matches")}
-                    | {"target": r["evidence"]["target"]} for r in p.get("sboms", [])]
+            return [
+                {k: v for k, v in r.items() if k not in ("evidence", "matches")}
+                | {"target": r["evidence"]["target"]}
+                for r in p.get("sboms", [])
+            ]
 
     @app.get("/api/projects/{pid}/sboms/diff")
     async def diff(pid: int, baseline: int, current: int, request: Request):

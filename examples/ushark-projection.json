@@ -1,0 +1,5 @@
+[
+  {"frame.number": 1, "frame.len": 91, "frame.protocols": "ethernet:pppoe:ppp:ipv4:udp:dns"},
+  {"frame.number": 2, "frame.len": 82, "frame.protocols": "ethernet:pppoe:ppp:ipv6:udp:dhcpv6"},
+  {"frame.number": 3, "frame.len": 51, "frame.protocols": "sll:ipv4:icmp"}
+]

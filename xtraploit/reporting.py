@@ -13,6 +13,7 @@ from reportlab.pdfgen import canvas
 from .api import require
 from .engine import select
 from .store import now
+from .triage import triage
 
 
 def snapshot(p):
@@ -36,6 +37,11 @@ def snapshot(p):
     return {
         "posture_assessments": list(latest_posture.values()),
         "component_inventories": list(latest_sbom.values()),
+        "traffic_projections": [
+            {k: v for k, v in r.items() if k != "frames"}
+            for r in {t["target"]: t for t in p.get("traffic", [])}.values()
+        ],
+        "triage": triage(p),
         "project": p["name"],
         "at": now(),
         "summary": summary,
@@ -76,6 +82,9 @@ def lines(data):
         for match in row["matches"]:
             yield f"{match['purl']} | {match['cve']} | Candidate; verify applicability"
     yield ""
+    yield "Offline traffic evidence"
+    for row in data.get("traffic_projections", []):
+        yield f"{row['target']} | {row['summary']} | {row['qualification']}"
     yield "Evidence appendix"
     for key in ("scope", "evidence", "assets", "rules", "simulations"):
         yield key.upper()
