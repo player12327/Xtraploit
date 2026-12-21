@@ -6,7 +6,7 @@ import statistics
 import time
 import tracemalloc
 
-from xtraploit.posture import AssessmentInput, CONTROLS, evaluate
+from xtraploit.posture import CONTROLS, AssessmentInput, evaluate
 from xtraploit.traffic import TrafficImport, summarize
 
 

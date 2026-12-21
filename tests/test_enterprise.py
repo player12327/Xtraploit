@@ -130,7 +130,7 @@ class ParserTests(unittest.TestCase):
             {"bomFormat": "CycloneDX", "components": [{}]},
             {"bomFormat": "CycloneDX", "components": [None]},
         ):
-            with self.assertRaises(ValueError):
+            with self.assertRaises((TypeError, ValueError)):
                 convert(StandardInventory(**(CYCLONE | {"document": value})))
 
 

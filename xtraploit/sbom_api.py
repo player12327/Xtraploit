@@ -36,7 +36,7 @@ def register(app):
             scoped(p, data.target)
             try:
                 inventory, provenance = convert(data)
-            except ValueError as exc:
+            except (TypeError, ValueError) as exc:
                 raise HTTPException(422, str(exc)) from exc
             rows = p.setdefault("sboms", [])
             if len(rows) >= 40:

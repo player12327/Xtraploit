@@ -4,10 +4,10 @@ No network operations or executable plugin content. Every outcome is based on
 analyst-supplied, sanitized observations rather than an inferred exploitability.
 """
 
+import json
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
-import json
 from typing import Literal
 
 from pydantic import Field, StrictBool, model_validator

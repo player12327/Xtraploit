@@ -10,10 +10,10 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from xtraploit.api import create_app
-from xtraploit.posture import AssessmentInput, CONTROLS, evaluate, compare, sarif
+from xtraploit.posture import CONTROLS, AssessmentInput, compare, evaluate, sarif
+from xtraploit.reporting import render
 from xtraploit.sbom import Inventory, snapshot
 from xtraploit.sbom import compare as sbom_compare
-from xtraploit.reporting import render
 
 POSTURE = {
     "target": "app.test",

@@ -3,7 +3,7 @@
 from fastapi import HTTPException, Request
 
 from .api import require, scoped
-from .posture import AssessmentInput, CATALOG_VERSION, catalog, compare, evaluate, sarif
+from .posture import CATALOG_VERSION, AssessmentInput, catalog, compare, evaluate, sarif
 from .store import now
 
 

@@ -43,7 +43,7 @@ def convert(data: StandardInventory):
     duplicates = 0
     for raw in rows:
         if not isinstance(raw, dict):
-            raise ValueError("Invalid component object")
+            raise TypeError("Invalid component object")
         if data.format == "cyclonedx":
             purl = raw.get("purl")
             licenses = raw.get("licenses", [])

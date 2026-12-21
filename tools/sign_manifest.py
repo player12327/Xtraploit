@@ -3,7 +3,6 @@
 import argparse
 import base64
 import getpass
-import json
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

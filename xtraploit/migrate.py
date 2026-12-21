@@ -2,8 +2,8 @@
 
 import json
 import sqlite3
-from pathlib import Path
 from contextlib import closing
+from pathlib import Path
 
 from .postgres_store import PostgresStore
 from .store import pack

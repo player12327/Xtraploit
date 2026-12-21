@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 from hashlib import sha256
+from itertools import pairwise
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictInt, model_validator
@@ -29,7 +30,7 @@ class TrafficImport(Model):
     @model_validator(mode="after")
     def ordered(self):
         numbers = [f.number for f in self.frames]
-        if any(a >= b for a, b in zip(numbers, numbers[1:])):
+        if any(a >= b for a, b in pairwise(numbers)):
             raise ValueError("Frame numbers must strictly increase")
         return self
 

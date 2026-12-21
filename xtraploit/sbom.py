@@ -5,9 +5,9 @@ Package URLs are compared literally; no network, version range inference or
 automatic exploitability claims are made.
 """
 
+import json
 from collections import Counter
 from hashlib import sha256
-import json
 from typing import Annotated
 
 from pydantic import Field, model_validator
