@@ -72,7 +72,7 @@ def ai_handoff(project):
     """No model call, asset names, source strings, package IDs or raw data."""
     result = triage(project)
     labels: dict[str, str] = {}
-    rows = []
+    rows: list[dict[str, str]] = []
     for task in result["tasks"]:
         label = labels.setdefault(task["target"], f"asset-{len(labels) + 1}")
         rows.append(

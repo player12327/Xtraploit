@@ -128,7 +128,22 @@ is not a validated risk score. `xtraploit triage handoff` returns an anonymized,
 bounded model-ready review request without asset identifiers, advisory IDs,
 package names or free-text evidence. It makes no external model call and is
 not LLM-generated analysis. Review the handoff before sharing it with your
-chosen AI service. The dashboard provides Traffic, Triage, standard SBOM
+chosen AI service. An optional explicitly approved CLI adapter can request suggestions from
+an operator-managed local-only Ollama model. Confirm the model is installed
+and does not relay prompts externally; the client uses a fixed loopback URL,
+disables proxies and redirects, validates only pseudonym/task classifications,
+and bounds response size. Nothing from the model is executed or applied.
+
+```sh
+uv run xtraploit --project 1 triage handoff
+uv run xtraploit --project 1 triage local-model YOUR_LOCAL_MODEL --approve
+```
+
+A mocked loopback response is tested; no real model is installed in the authoring
+environment. Model suggestions remain unverified. See the official
+[Ollama generate API](https://docs.ollama.com/api/generate).
+
+The dashboard provides Traffic, Triage, standard SBOM
 and signed plugin interactions.
 
 ## Quality and benchmarking

@@ -63,6 +63,9 @@ def convert(data: StandardInventory):
                 None,
             )
             license_value = raw.get("licenseConcluded")
+        if not isinstance(purl, str):
+            skipped += 1
+            continue
         try:
             if license_value in ("NOASSERTION", "NONE"):
                 license_value = None

@@ -395,3 +395,24 @@ def migrate_postgres(
             "Migration failed; check source and destination"
         ) from exc
     show(ctx, result)
+
+
+@groups["triage"].command("local-model")
+def local_model(
+    ctx: typer.Context,
+    model: str,
+    approve: bool = typer.Option(False, "--approve"),
+):
+    """Explicitly send anonymized classifications to a local Ollama server."""
+    from .local_ai import review_local
+
+    if not approve:
+        raise typer.BadParameter(
+            "Review the handoff and configure a local-only model, then use --approve"
+        )
+    try:
+        show(ctx, review_local(call(ctx, "/triage/ai-handoff"), model))
+    except (httpx.HTTPError, ValueError) as exc:
+        raise typer.BadParameter(
+            "Local model review failed; check server and model"
+        ) from exc
