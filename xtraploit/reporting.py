@@ -27,7 +27,15 @@ def snapshot(p):
     count = sum(f["status"] == "open" for f in findings)
     hits = sum(r["hit"] and not r["false_positive"] for r in p["rules"])
     summary = f"{len(p['assets'])} registered assets. {count} open findings. {hits} of {len(p['rules'])} detection tests passed both controls."
+    # Only the latest snapshot per target/domain set is frozen in a report.
+    latest_posture = {
+        (row["evidence"]["target"], tuple(row["evidence"]["domains"])): row
+        for row in p.get("assessments", [])
+    }
+    latest_sbom = {row["evidence"]["target"]: row for row in p.get("sboms", [])}
     return {
+        "posture_assessments": list(latest_posture.values()),
+        "component_inventories": list(latest_sbom.values()),
         "project": p["name"],
         "at": now(),
         "summary": summary,
@@ -55,6 +63,18 @@ def lines(data):
             + "   EPSS "
             + str(f.get("epss", "unavailable"))
         )
+    yield ""
+    yield "Offline posture assessment"
+    for row in data.get("posture_assessments", []):
+        yield f"{row['evidence']['target']} | {row['summary']} | Evidence {row['evidence_sha256']}"
+        for result in row["results"]:
+            if result["status"] != "pass":
+                yield f"{result['status']} | {result['title']} | {result['remediation']}"
+    yield "Component inventory (candidate matches, not confirmed vulnerabilities)"
+    for row in data.get("component_inventories", []):
+        yield f"{row['evidence']['target']} | {row['summary']} | Evidence {row['evidence_sha256']}"
+        for match in row["matches"]:
+            yield f"{match['purl']} | {match['cve']} | Candidate; verify applicability"
     yield ""
     yield "Evidence appendix"
     for key in ("scope", "evidence", "assets", "rules", "simulations"):

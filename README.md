@@ -23,13 +23,17 @@ Open **http://127.0.0.1:8765** and paste the key into the local sign-in form. Cr
 
 ## What ships
 
-- Fifteen dashboard views, keyboard navigation via Ctrl or Command K, contextual help and recent events.
+- Seventeen dashboard views, keyboard navigation via Ctrl or Command K, contextual help and recent events.
 - Exact project allowlists and admin, analyst and viewer roles. No default credential.
 - A searchable catalog of header-presence and certificate-renewal checks. Install or upgrade reviewed JSON manifests per project.
 - Offline DNS, services, technologies and certificate lifetime supplied by the analyst. Import CVSS, CWE, EPSS and reference metadata for a known CVE. No automated product attribution.
 - Campaigns with up to 20 checks, cancellable jobs and inspection of the original evidence and rule.
 - A fixed Docker fixture with networking disabled. The studio emits synthetic JSON for process and simulated callback events. Detection tests accept a restricted subset of Sigma JSON and YARA literal rules.
 - Project snapshots with severity, remediation, technical evidence, control outcomes and summary counts.
+- Advanced offline posture assessment with 37 controls in eight domains, coverage, reproducible evidence digests, snapshot comparisons and SARIF export.
+- Normalized software composition inventories, literal package-version advisory association, license summaries and inventory diffs. Advisory candidates are not verified vulnerabilities.
+
+See the [advanced assessment guide](docs/ADVANCED_ASSESSMENT.md) and [framework comparison](docs/FRAMEWORK_COMPARISON.md).
 
 See [architecture](docs/ARCHITECTURE.md), [reference research](docs/ARCHITECTURE_RESEARCH.md), [security model](docs/SECURITY_MODEL.md), [roadmap](docs/TECHNICAL_ROADMAP.md) and [QA results](docs/QA_REPORT.md). No production deployment or performance advantage has been established.
 

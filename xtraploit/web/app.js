@@ -21,6 +21,8 @@ let token = "",
   user,
   projects,
   modules = [],
+  postures = [],
+  inventories = [],
   submit,
   timer,
   expiry;
@@ -66,6 +68,8 @@ function login() {
   pid = 0;
   p = null;
   modules = [];
+  postures = [];
+  inventories = [];
   projects = [];
   user = null;
   submit = null;
@@ -316,7 +320,7 @@ const pages = {
 };
 const groups = {
   Workspace: ["Overview", "Projects"],
-  Research: ["Assets", "Reconnaissance", "Intelligence", "Modules"],
+  Research: ["Assets", "Reconnaissance", "Intelligence", "Modules", "Posture", "Components"],
   Validation: ["Lab", "Studio", "Detection"],
   Operations: ["Campaigns", "Jobs", "Reports", "Activity"],
   System: ["Plugins", "Settings"],
@@ -477,15 +481,21 @@ async function refresh() {
   projects = data.projects;
   if (!projects.find((x) => x.id == pid)) pid = projects[0]?.id || 0;
   if (pid) {
-    const [state, registry] = await Promise.all([
+    const [state, registry, postureRows, inventoryRows] = await Promise.all([
       api(path()),
       api(path() + "/modules"),
+      page === "Posture" ? api(path() + "/posture") : Promise.resolve([]),
+      page === "Components" ? api(path() + "/sboms") : Promise.resolve([]),
     ]);
     if (n !== sequence || token !== auth) return;
     p = state;
     modules = registry.modules;
+    postures = postureRows;
+    inventories = inventoryRows;
   } else {
     p = null;
+    postures = [];
+    inventories = [];
     if (page !== "Settings") page = "Projects";
   }
   render();
@@ -859,3 +869,83 @@ actions.download = async (name) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 };
+
+
+    
+// Offline posture and composition research; never contacts the target.
+pages.Posture = [
+  "Security posture",
+  "Record sanitized control observations and compare evidence over time.",
+  () => card("Assessment snapshots", list([...postures].reverse(), (r) =>
+    '<div class="grow"><b>' + esc(r.target) + '</b><p>' +
+    esc(r.domains.join(" · ")) + ' · ' + esc(r.at) + '</p></div>' +
+    pill(r.summary.review + " review") + pill(r.summary.unknown + " unknown") +
+    btn("Evidence", "posturedetail:" + r.id) + btn("SARIF", "posturesarif:" + r.id),
+    "No posture assessment recorded.")) +
+    card("Compare snapshots", postures.length >= 2
+      ? '<p>Compare two snapshots for the same target and domains.</p><br>' +
+        btn("Compare", "posturediff")
+      : "<p>Record at least two snapshots to compare changes.</p>"),
+  () => '<div class="row">' + btn("Control catalog", "posturecatalog") +
+    (write() ? btn("New assessment", "postureform", "primary") : "") + "</div>",
+];
+pages.Components = [
+  "Software composition",
+  "Compare exact package identifiers and analyst-supplied advisory associations.",
+  () => card("Component inventory", list([...inventories].reverse(), (r) =>
+    '<div class="grow"><b>' + esc(r.target) + '</b><p>' + esc(r.at) + '</p></div>' +
+    pill(r.summary.components + " components") + pill(r.summary.candidate_matches + " candidates") +
+    btn("Evidence", "sbomdetail:" + r.id), "No inventory imported.")) +
+    card("Compare inventories", inventories.length >= 2
+      ? btn("Compare", "sbomdiff")
+      : "<p>Import at least two inventories for the same target.</p>"),
+  () => write() ? btn("Import inventory", "sbomform", "primary") : "",
+];
+actions.postureform = () => jsonForm("Record posture assessment", "/posture", {
+  target: p.scope[0], source: "Replace with sanitized evidence source",
+  domains: ["web", "tls"], observations: {"web.csp": null, "tls.chain": null},
+});
+actions.sbomform = () => jsonForm("Import normalized inventory", "/sboms", {
+  target: p.scope[0], source: "Replace with sanitized evidence source",
+  components: [{"purl": "pkg:pypi/example@1.0.0", "license": null}], advisories: [],
+});
+async function showEvidence(name, suffix) {
+  const project = pid, auth = token;
+  const result = await api(path() + suffix);
+  if (project !== pid || auth !== token) return;
+  modal(name, pre(result));
+}
+actions.posturecatalog = () => showEvidence("Control catalog", "/posture/catalog");
+actions.posturedetail = (id) => showEvidence("Posture evidence", "/posture/" + id);
+actions.sbomdetail = (id) => showEvidence("Component evidence", "/sboms/" + id);
+actions.posturesarif = async (id) => {
+  const project = pid, auth = token;
+  const result = await api(path() + "/posture/" + id + "/sarif");
+  if (project !== pid || auth !== token) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "xtraploit-posture-" + id + ".sarif";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+async function comparison(name, endpoint, rows) {
+  const values = rows.map((r) => String(r.id));
+  // The existing modal submit handler closes the form, so surface the result
+  // in the page rather than opening a second dialog inside submit.
+  modal(name, select("Baseline ID", "baseline", values) +
+    select("Current ID", "current", [...values].reverse()), async (v) => {
+    const project = pid, auth = token;
+    const result = await api(path() + endpoint + "/diff?" + new URLSearchParams(v));
+    if (project !== pid || auth !== token) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type:"application/json"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "xtraploit-comparison.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Comparison ready");
+  }, "Download comparison");
+}
+actions.posturediff = () => comparison("Compare posture assessments", "/posture", postures);
+actions.sbomdiff = () => comparison("Compare component inventories", "/sboms", inventories);

@@ -180,11 +180,15 @@ def create_app():
             p["reports"] = [
                 {k: v for k, v in r.items() if k != "data"} for r in p["reports"]
             ]
+            # Dedicated bounded snapshot endpoints avoid returning
+            # potentially large evidence payloads on every dashboard refresh.
+            p.pop("assessments", None)
+            p.pop("sboms", None)
             return dict(p, history=app.state.store.history(pid))
 
-    from . import detection, engine, inventory, lab, reporting
+    from . import detection, engine, inventory, lab, posture_api, reporting, sbom_api
 
-    for module in (engine, reporting, detection, lab, inventory):
+    for module in (engine, reporting, detection, lab, inventory, posture_api, sbom_api):
         module.register(app)
     app.mount(
         "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web"

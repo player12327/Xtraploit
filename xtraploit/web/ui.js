@@ -13,6 +13,8 @@ const paths = {
   Reconnaissance: "M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l9-9",
   Intelligence: "M12 3l10 17H2zM12 9v4m0 3v.5",
   Modules: "M12 2L2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  Posture: "M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6",
+  Components: "M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8",
   Lab: "M9 3h6m-5 0v7L3 21h18l-7-11V3M7 15h10",
   Studio: "M4 4h16v16H4zM10 8l6 4-6 4z",
   Detection: "M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6",

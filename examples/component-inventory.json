@@ -1,0 +1,11 @@
+{
+  "target": "app.test",
+  "source": "Synthetic training inventory",
+  "components": [
+    {"purl": "pkg:pypi/example@1.0.0", "license": "MIT"},
+    {"purl": "pkg:npm/demo@2.0.0", "license": null}
+  ],
+  "advisories": [
+    {"purl": "pkg:pypi/example@1.0.0", "cve": "CVE-2099-0001", "cvss": 8.1, "source": "Synthetic advisory; not a real CVE"}
+  ]
+}

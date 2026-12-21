@@ -66,6 +66,12 @@ def test_cli_live(live):
     assert not cli("lab", "stop")["lab"]
     assert cli("jobs", "run", "app.test", "web.csp")["id"] == 1
     assert cli("reports", "list") == []
+    assert len(cli("posture", "catalog")["controls"]) == 37
+    assert cli("posture", "assess", "examples/posture.json")["id"] == 1
+    assert cli("posture", "show", "1")["summary"]["review"] == 1
+    assert cli("posture", "sarif", "1")["version"] == "2.1.0"
+    assert cli("sbom", "import", "examples/component-inventory.json")["id"] == 1
+    assert cli("sbom", "show", "1")["summary"]["candidate_matches"] == 1
 
 
 def test_ui(live):
@@ -125,6 +131,17 @@ def test_ui(live):
         expect(page.locator(".pill")).to_have_text(
             ["Review"] * 4, ignore_case=True, timeout=10000
         )
+        nav("Posture")
+        click("New assessment")
+        click("Import")
+        expect(page.locator("main")).to_contain_text("app.test")
+        click("Evidence")
+        expect(page.locator("dialog")).to_contain_text("evidence_sha256")
+        click("Close")
+        nav("Components")
+        click("Import inventory")
+        click("Import")
+        expect(page.locator("main")).to_contain_text("1 components")
         nav("Overview")
         expect(page.locator("main h1")).to_have_text("Overview")
         if os.getenv("CAPTURE") == "1":

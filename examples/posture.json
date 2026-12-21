@@ -1,0 +1,12 @@
+{
+  "target": "app.test",
+  "source": "Synthetic training evidence",
+  "domains": ["web", "tls", "identity"],
+  "observations": {
+    "web.csp": false,
+    "web.hsts": true,
+    "web.nosniff": true,
+    "tls.chain": true,
+    "identity.mfa": null
+  }
+}

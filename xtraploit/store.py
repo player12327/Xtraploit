@@ -28,6 +28,8 @@ def empty_project(name, scope):
         "simulations": [],
         "rules": [],
         "campaigns": [],
+        "assessments": [],
+        "sboms": [],
         "lab": False,
     }
 

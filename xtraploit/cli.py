@@ -22,6 +22,8 @@ for name in [
     "config",
     "jobs",
     "plugins",
+    "posture",
+    "sbom",
 ]:
     groups[name] = typer.Typer(no_args_is_help=True)
     app.add_typer(groups[name], name=name)
@@ -238,3 +240,70 @@ def fixture(ctx: typer.Context):
     if not call(ctx)["lab"]:
         raise typer.BadParameter("Lab closed during capture")
     show(ctx, call(ctx, "/assets", evidence))
+
+
+
+@groups["posture"].command("catalog")
+def posture_catalog(ctx: typer.Context):
+    show(ctx, call(ctx, "/posture/catalog"))
+
+
+@groups["posture"].command("list")
+def posture_list(ctx: typer.Context):
+    show(ctx, call(ctx, "/posture"))
+
+
+@groups["posture"].command("assess")
+def posture_assess(ctx: typer.Context, file: typer.FileText):
+    """Assess a sanitized observation JSON document without contacting targets."""
+    try:
+        raw = file.read(65537)
+        if len(raw.encode("utf-8")) > 65536:
+            raise ValueError("Input exceeds 64 KiB")
+        data = json.loads(raw)
+    except (ValueError, UnicodeError) as exc:
+        raise typer.BadParameter("Expected JSON of at most 64 KiB") from exc
+    show(ctx, call(ctx, "/posture", data))
+
+
+@groups["posture"].command("show")
+def posture_show(ctx: typer.Context, assessment: int):
+    show(ctx, call(ctx, "/posture/" + str(assessment)))
+
+
+@groups["posture"].command("diff")
+def posture_diff(ctx: typer.Context, baseline: int, current: int):
+    show(ctx, call(ctx, f"/posture/diff?baseline={baseline}&current={current}"))
+
+
+@groups["posture"].command("sarif")
+def posture_sarif(ctx: typer.Context, assessment: int):
+    show(ctx, call(ctx, "/posture/" + str(assessment) + "/sarif"))
+
+    
+@groups["sbom"].command("import")
+def sbom_import(ctx: typer.Context, file: typer.FileText):
+    """Import a normalized component and advisory inventory."""
+    try:
+        raw = file.read(65537)
+        if len(raw.encode("utf-8")) > 65536:
+            raise ValueError("Input exceeds 64 KiB")
+        data = json.loads(raw)
+    except (ValueError, UnicodeError) as exc:
+        raise typer.BadParameter("Expected JSON of at most 64 KiB") from exc
+    show(ctx, call(ctx, "/sboms", data))
+
+
+@groups["sbom"].command("list")
+def sbom_list(ctx: typer.Context):
+    show(ctx, call(ctx, "/sboms"))
+
+
+@groups["sbom"].command("show")
+def sbom_show(ctx: typer.Context, snapshot: int):
+    show(ctx, call(ctx, "/sboms/" + str(snapshot)))
+
+
+@groups["sbom"].command("diff")
+def sbom_diff(ctx: typer.Context, baseline: int, current: int):
+    show(ctx, call(ctx, f"/sboms/diff?baseline={baseline}&current={current}"))
