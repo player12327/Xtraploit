@@ -59,9 +59,7 @@ class PostgresStore:
         with self.connection() as db:
             return [
                 {"id": i, "name": json.loads(body)["name"]}
-                for i, body in db.execute(
-                    "SELECT id,body FROM xt_projects ORDER BY id"
-                )
+                for i, body in db.execute("SELECT id,body FROM xt_projects ORDER BY id")
             ]
 
     def audit(self, db, pid, actor, event):

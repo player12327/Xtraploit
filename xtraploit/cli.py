@@ -343,9 +343,7 @@ def traffic_show(ctx: typer.Context, snapshot: int):
 
 
 @groups["sbom"].command("standard")
-def sbom_standard(
-    ctx: typer.Context, target: str, format: str, file: typer.FileText
-):
+def sbom_standard(ctx: typer.Context, target: str, format: str, file: typer.FileText):
     if format not in ("cyclonedx", "spdx"):
         raise typer.BadParameter("Use cyclonedx or spdx")
     show(
@@ -378,7 +376,6 @@ def model_handoff(ctx: typer.Context):
     show(ctx, call(ctx, "/triage/ai-handoff"))
 
 
-
 @app.command("migrate-postgres")
 def migrate_postgres(
     ctx: typer.Context,
@@ -394,5 +391,7 @@ def migrate_postgres(
     try:
         result = migrate(source, dsn, apply=apply)
     except (ValueError, OSError, ImportError) as exc:
-        raise typer.BadParameter("Migration failed; check source and destination") from exc
+        raise typer.BadParameter(
+            "Migration failed; check source and destination"
+        ) from exc
     show(ctx, result)

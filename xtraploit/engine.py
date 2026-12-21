@@ -169,10 +169,11 @@ async def worker(store):
                 try:
                     await asyncio.to_thread(advance, store, pid)
                 except Exception:
-                    logging.getLogger(__name__).exception("Queue failure, project %s", pid)
+                    logging.getLogger(__name__).exception(
+                        "Queue failure, project %s", pid
+                    )
         except Exception:
             logging.getLogger(__name__).exception("Queue storage unavailable")
-
 
 
 def install_manifest(p, data, signer=None):
@@ -193,6 +194,7 @@ def install_manifest(p, data, signer=None):
         row["verified_signer"] = signer
     plugins.append(row)
     return row
+
 
 def register(app):
     @app.get("/api/projects/{pid}/modules")

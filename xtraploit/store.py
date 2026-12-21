@@ -19,11 +19,11 @@ def now():
 
 def pack(data):
     body = json.dumps(data, allow_nan=False)
-    pending = sum(
-        j["status"] in ("queued", "running") for j in data.get("jobs", [])
-    )
+    pending = sum(j["status"] in ("queued", "running") for j in data.get("jobs", []))
     if len(body.encode("utf-8")) + pending * 3000 > 4_000_000:
-        raise HTTPException(413, "Project capacity reached. Archive and start another project.")
+        raise HTTPException(
+            413, "Project capacity reached. Archive and start another project."
+        )
     return body, bool(pending)
 
 

@@ -22,12 +22,19 @@ def run(iterations):
         source="Synthetic benchmark",
         format="ushark-3-projection",
         frames=[
-            {"frame.number": i + 1, "frame.len": 64, "frame.protocols": "ethernet:ipv4:udp:dns"}
+            {
+                "frame.number": i + 1,
+                "frame.len": 64,
+                "frame.protocols": "ethernet:ipv4:udp:dns",
+            }
             for i in range(500)
         ],
     )
     result = {}
-    for label, fn, data in (("posture", evaluate, assessment), ("traffic", summarize, projection)):
+    for label, fn, data in (
+        ("posture", evaluate, assessment),
+        ("traffic", summarize, projection),
+    ):
         timings = []
         tracemalloc.start()
         for _ in range(iterations):
@@ -41,8 +48,11 @@ def run(iterations):
             "max_ms": round(max(timings), 3),
             "peak_traced_bytes": peak,
         }
-    return {"iterations": iterations, "environment": "local Python; synthetic in-memory records",
-            "results": result}
+    return {
+        "iterations": iterations,
+        "environment": "local Python; synthetic in-memory records",
+        "results": result,
+    }
 
 
 if __name__ == "__main__":

@@ -72,8 +72,22 @@ def test_cli_live(live):
     assert cli("posture", "sarif", "1")["version"] == "2.1.0"
     assert cli("sbom", "import", "examples/component-inventory.json")["id"] == 1
     assert cli("sbom", "show", "1")["summary"]["candidate_matches"] == 1
-    assert cli("traffic", "import", "app.test", "examples/ushark-projection.json")["summary"]["record_count"] == 3
-    assert cli("sbom", "standard", "app.test", "cyclonedx", "examples/cyclonedx-subset.json")["summary"]["components"] == 1
+    assert (
+        cli("traffic", "import", "app.test", "examples/ushark-projection.json")[
+            "summary"
+        ]["record_count"]
+        == 3
+    )
+    assert (
+        cli(
+            "sbom",
+            "standard",
+            "app.test",
+            "cyclonedx",
+            "examples/cyclonedx-subset.json",
+        )["summary"]["components"]
+        == 1
+    )
     assert cli("triage", "handoff")["disclosure"]
 
 
@@ -158,7 +172,9 @@ def test_ui(live):
         expect(page.locator("main")).to_contain_text("1 components")
         nav("Triage")
         click("Anonymized AI handoff")
-        expect(page.locator("dialog")).to_contain_text("No external model was contacted")
+        expect(page.locator("dialog")).to_contain_text(
+            "No external model was contacted"
+        )
         click("Close")
         nav("Overview")
         expect(page.locator("main h1")).to_have_text("Overview")

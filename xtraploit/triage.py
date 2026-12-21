@@ -40,8 +40,13 @@ def triage(project):
         for match in row["matches"]:
             score = match["cvss"]
             severity = (
-                "critical" if score >= 9 else "high" if score >= 7 else
-                "medium" if score >= 4 else "low"
+                "critical"
+                if score >= 9
+                else "high"
+                if score >= 7
+                else "medium"
+                if score >= 4
+                else "low"
             )
             tasks.append(
                 {
@@ -69,10 +74,10 @@ def ai_handoff(project):
     labels: dict[str, str] = {}
     rows = []
     for task in result["tasks"]:
-        label = labels.setdefault(task["target"], f"asset-{len(labels)+1}")
+        label = labels.setdefault(task["target"], f"asset-{len(labels) + 1}")
         rows.append(
             {
-                "task": f"review-{len(rows)+1}",
+                "task": f"review-{len(rows) + 1}",
                 "asset": label,
                 "priority": task["priority"],
                 "kind": task["kind"],

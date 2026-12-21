@@ -19,15 +19,12 @@ class SignedManifest(Model):
 
 
 def canonical(manifest: Manifest):
-    return (
-        b"XTRAPLOIT-MANIFEST-V1\x00"
-        + json.dumps(
-            manifest.model_dump(),
-            sort_keys=True,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
-    )
+    return b"XTRAPLOIT-MANIFEST-V1\x00" + json.dumps(
+        manifest.model_dump(),
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
 
 
 def verify(data: SignedManifest):
@@ -35,13 +32,17 @@ def verify(data: SignedManifest):
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     except ImportError as exc:
-        raise HTTPException(503, "Install optional signature verification support") from exc
+        raise HTTPException(
+            503, "Install optional signature verification support"
+        ) from exc
     try:
         keys = json.loads(os.getenv("XTRAPLOIT_TRUSTED_SIGNERS", "{}"))
         if not isinstance(keys, dict) or data.signer not in keys:
             raise ValueError("Unknown signer")
         key = base64.b64decode(keys[data.signer], validate=True)
         public = Ed25519PublicKey.from_public_bytes(key)
-        public.verify(base64.b64decode(data.signature, validate=True), canonical(data.manifest))
+        public.verify(
+            base64.b64decode(data.signature, validate=True), canonical(data.manifest)
+        )
     except (ValueError, TypeError, binascii.Error, InvalidSignature) as exc:
         raise HTTPException(403, "Manifest signature not trusted") from exc
