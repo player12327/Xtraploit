@@ -51,6 +51,30 @@ A disposable PostgreSQL test database can be supplied via
 never deletes or truncates data. Use a fresh database for each run. No live
 PostgreSQL service was available in the authoring environment.
 
+## SQLite backup and recovery
+
+Use a stopped installation, trusted database files and an operator-owned private
+directory on a local filesystem supporting hard links. The CLI runs directly
+on the machine, without an API key or network access.
+
+```sh
+uv run xtraploit backup-sqlite state/research.sqlite backups/research-20261222.sqlite
+uv run xtraploit restore-sqlite backups/research-20261222.sqlite state/recovered.sqlite
+```
+
+Create the destination directory first. Both commands use SQLite's backup API
+rather than copying database bytes, include committed WAL changes, check schema
+versions 1/2 and database integrity, and publish a new file only after validation.
+Existing destination files and stale sidecars are refused. The commands never
+replace the running database. Review the counts, test the recovered database
+in isolation, and explicitly change the configured database path only after
+stopping the API and workers. A version-1 recovery keeps its original schema
+until opened by the normal migration logic. The copy contains the original
+project and audit data, is **not encrypted**, and is private to the current
+user on POSIX; use restricted access and encrypted storage as appropriate.
+This does not replace PostgreSQL's native backup/restore procedures or
+point-in-time recovery. Cross-platform recovery validation is still required.
+
 ## UltraShark v3.0 RC1 integration
 
 Use the exact documented UShark offline field projection from your approved
@@ -161,3 +185,19 @@ enterprise scalability, or comparative performance. Repeat on the intended
 environment. Before deployment, validate optional dependencies, complete the
 existing quality workflow, test backups and restoration, independently review
 security, and validate monitoring and operating controls.
+
+
+## Release audit status (2026-12-22)
+
+The GitHub quality run on commit `46bd9e48` passed formatting, lint, mypy,
+frontend component tests, the main pytest job (52 passed, two skipped),
+and the enterprise integration tests using a disposable PostgreSQL database.
+Both dependency audit steps flagged Pillow 13.0.0 (CVE-2026-137940), a transitive
+dependency of the existing ReportLab PDF exporter. The audit reported no fixed
+version. [PyPI](https://pypi.org/project/pillow/) showed 13.0.0 as the published
+release at review time; [the Debian advisory](https://security-tracker.debian.org/tracker/CVE-2026-137940)
+identifies 13.1.0 as the upstream fix threshold. Do not suppress the audit
+or assume a distribution-specific patch is present in the PyPI wheel.
+The PDF exporter creates text-only documents and does not accept source images,
+but this does not remove the dependency finding. Release remains blocked until
+a verified fixed dependency can be locked and the complete workflow succeeds.

@@ -33,7 +33,7 @@ Open **http://127.0.0.1:8765** and paste the key into the local sign-in form. Cr
 - Advanced offline posture assessment with 37 controls in eight domains, coverage, reproducible evidence digests, snapshot comparisons and SARIF export.
 - Normalized software composition inventories, literal package-version advisory association, license summaries and inventory diffs. Advisory candidates are not verified vulnerabilities.
 
-See the [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md) for optional PostgreSQL, independent worker processes, UShark integration, signatures, standard inventory adapters and offline triage.
+See the [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md) for optional PostgreSQL, independent worker processes, UShark integration, signatures, standard inventory adapters, offline triage and non-destructive SQLite backup/recovery.
 
 See the [advanced assessment guide](docs/ADVANCED_ASSESSMENT.md) and [framework comparison](docs/FRAMEWORK_COMPARISON.md).
 
@@ -84,3 +84,4 @@ uv build
 ```
 
 See [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md) and [Security](SECURITY.md). Original project code is available under the [MIT license](LICENSE). The reference study credits Rapid7. Dependencies and the Docker base image retain their own licenses.
+

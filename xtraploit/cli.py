@@ -416,3 +416,29 @@ def local_model(
         raise typer.BadParameter(
             "Local model review failed; check server and model"
         ) from exc
+
+
+def _copy_database(ctx: typer.Context, source: str, destination: str) -> None:
+    import sqlite3
+
+    from .recovery import copy_sqlite
+
+    try:
+        result = copy_sqlite(source, destination)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        raise typer.BadParameter(
+            "Database copy failed; check source integrity, destination and permissions"
+        ) from exc
+    show(ctx, result)
+
+
+@app.command("backup-sqlite")
+def backup_sqlite(ctx: typer.Context, source: str, destination: str):
+    """Copy a trusted SQLite installation to a new backup file."""
+    _copy_database(ctx, source, destination)
+
+
+@app.command("restore-sqlite")
+def restore_sqlite(ctx: typer.Context, source: str, destination: str):
+    """Recover a trusted backup to a new file, without replacing a live database."""
+    _copy_database(ctx, source, destination)
