@@ -46,7 +46,9 @@ def review_local(handoff, model: str, transport=None):
         httpx.Client(
             trust_env=False, follow_redirects=False, timeout=60, transport=transport
         ) as client,
-        client.stream("POST", "http://127.0.0.1:11434/api/generate", json=body) as response,
+        client.stream(
+            "POST", "http://127.0.0.1:11434/api/generate", json=body
+        ) as response,
     ):
         response.raise_for_status()
         for chunk in response.iter_bytes():
