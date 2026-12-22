@@ -24,7 +24,9 @@ class RecoveryTests(unittest.TestCase):
     def test_backup_and_restore_preserve_records(self):
         before = self.source.read_bytes()
         result = copy_sqlite(str(self.source), str(self.backup))
-        self.assertEqual(result, {"schema_version": 2, "projects": 1, "audit_events": 1})
+        self.assertEqual(
+            result, {"schema_version": 2, "projects": 1, "audit_events": 1}
+        )
         self.assertEqual(self.source.read_bytes(), before)
         if os.name == "posix":
             self.assertEqual(self.backup.stat().st_mode & 0o777, 0o600)
@@ -78,7 +80,9 @@ class RecoveryTests(unittest.TestCase):
                 PRAGMA user_version=1;
                 """
             )
-        self.assertEqual(copy_sqlite(str(source), str(self.backup))["schema_version"], 1)
+        self.assertEqual(
+            copy_sqlite(str(source), str(self.backup))["schema_version"], 1
+        )
         with closing(sqlite3.connect(self.backup)) as db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
         self.assertEqual(Store(self.backup).projects(), [])

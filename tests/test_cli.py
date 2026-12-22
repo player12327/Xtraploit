@@ -17,7 +17,6 @@ def test_cli(monkeypatch):
     assert runner.invoke(app, ["--project", "0", "doctor"]).exit_code != 0
 
 
-
 def test_sqlite_recovery_commands(tmp_path):
     from xtraploit.store import Store, empty_project
 
@@ -29,8 +28,12 @@ def test_sqlite_recovery_commands(tmp_path):
     result = runner.invoke(app, ["--json", "backup-sqlite", str(source), str(backup)])
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["projects"] == 1
-    result = runner.invoke(app, ["--json", "restore-sqlite", str(backup), str(restored)])
+    result = runner.invoke(
+        app, ["--json", "restore-sqlite", str(backup), str(restored)]
+    )
     assert result.exit_code == 0, result.output
     assert Store(restored).projects()[0]["name"] == "Recovery"
-    result = runner.invoke(app, ["--json", "restore-sqlite", str(backup), str(restored)])
+    result = runner.invoke(
+        app, ["--json", "restore-sqlite", str(backup), str(restored)]
+    )
     assert result.exit_code != 0

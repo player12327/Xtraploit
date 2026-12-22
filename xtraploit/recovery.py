@@ -40,7 +40,8 @@ def copy_sqlite(source: str, destination: str) -> dict[str, int]:
     if not src.is_file():
         raise ValueError("Source must be a file")
     if any(
-        os.path.lexists(str(dst) + suffix) for suffix in ("", "-wal", "-shm", "-journal")
+        os.path.lexists(str(dst) + suffix)
+        for suffix in ("", "-wal", "-shm", "-journal")
     ):
         raise FileExistsError("Destination or SQLite sidecar already exists")
     fd, temp_name = tempfile.mkstemp(prefix=".xtraploit-copy-", dir=dst.parent)
