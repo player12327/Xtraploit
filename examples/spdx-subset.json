@@ -1,0 +1,8 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "packages": [
+    {"name": "example", "licenseConcluded": "MIT",
+     "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER",
+                       "referenceType": "purl", "referenceLocator": "pkg:pypi/example@1.0.0"}]}
+  ]
+}

@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
@@ -16,6 +17,25 @@ def now():
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def pack(data):
+    body = json.dumps(data, allow_nan=False)
+    pending = sum(j["status"] in ("queued", "running") for j in data.get("jobs", []))
+    if len(body.encode("utf-8")) + pending * 3000 > 4_000_000:
+        raise HTTPException(
+            413, "Project capacity reached. Archive and start another project."
+        )
+    return body, bool(pending)
+
+
+def open_store():
+    dsn = os.getenv("XTRAPLOIT_POSTGRES_DSN")
+    if dsn:
+        from .postgres_store import PostgresStore
+
+        return PostgresStore(dsn)
+    return Store(os.getenv("XTRAPLOIT_DB", "state/research.sqlite"))
+
+
 def empty_project(name, scope):
     return {
         "name": name,
@@ -28,6 +48,9 @@ def empty_project(name, scope):
         "simulations": [],
         "rules": [],
         "campaigns": [],
+        "assessments": [],
+        "sboms": [],
+        "traffic": [],
         "lab": False,
     }
 
@@ -37,30 +60,31 @@ class Store:
         self.path = Path(path)
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
             version = db.execute("pragma user_version").fetchone()[0]
             if version > 2:
                 raise RuntimeError("Upgrade Xtraploit to open this database")
             if version == 0:
-                db.executescript("""
-                BEGIN IMMEDIATE;
-                CREATE TABLE projects(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
-                CREATE TABLE audit(id INTEGER PRIMARY KEY, project INTEGER, at TEXT, actor TEXT, event TEXT);
-                CREATE INDEX project_history ON audit(project,id);
-                PRAGMA user_version=1;
-                COMMIT;
-                """)
-
+                db.execute(
+                    "CREATE TABLE projects(id INTEGER PRIMARY KEY, body TEXT NOT NULL)"
+                )
+                db.execute(
+                    """CREATE TABLE audit(id INTEGER PRIMARY KEY, project INTEGER,
+                    at TEXT, actor TEXT, event TEXT)"""
+                )
+                db.execute("CREATE INDEX project_history ON audit(project,id)")
+                db.execute("PRAGMA user_version=1")
             if version < 2:
-                db.executescript("""
-                BEGIN IMMEDIATE;
-                ALTER TABLE projects ADD COLUMN pending INTEGER NOT NULL DEFAULT 0;
-                UPDATE projects SET pending=1 WHERE EXISTS
-                  (SELECT 1 FROM json_each(projects.body,'$.jobs') AS j
-                   WHERE json_extract(j.value,'$.status') IN ('queued','running'));
-                CREATE INDEX ready ON projects(pending) WHERE pending=1;
-                PRAGMA user_version=2;
-                COMMIT;
-                """)
+                db.execute(
+                    "ALTER TABLE projects ADD COLUMN pending INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execute(
+                    """UPDATE projects SET pending=1 WHERE EXISTS
+                    (SELECT 1 FROM json_each(projects.body,'$.jobs') AS j
+                    WHERE json_extract(j.value,'$.status') IN ('queued','running'))"""
+                )
+                db.execute("CREATE INDEX ready ON projects(pending) WHERE pending=1")
+                db.execute("PRAGMA user_version=2")
 
     def ready(self):
         with self.connection() as db:
@@ -68,7 +92,7 @@ class Store:
 
     @contextmanager
     def connection(self):
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
             yield db
 
     def projects(self):
@@ -90,8 +114,9 @@ class Store:
 
     def create(self, data, actor):
         with self.connection() as db:
+            body, pending = pack(data)
             pid = db.execute(
-                "insert into projects(body) values(?)", (json.dumps(data),)
+                "insert into projects(body,pending) values(?,?)", (body, int(pending))
             ).lastrowid
             self.audit(db, pid, actor, "Project created")
             return pid
@@ -107,21 +132,13 @@ class Store:
             data = json.loads(row[0])
             yield data
             if event:
-                body = json.dumps(data, allow_nan=False)
-                pending = sum(
-                    j["status"] in ("queued", "running") for j in data.get("jobs", [])
-                )
-                # Reserve finalization space before admitting work.
-                if len(body) + pending * 3000 > 4_000_000:
-                    raise HTTPException(
-                        413,
-                        "Project capacity reached. Archive and start another project.",
+                body, pending = pack(data)
+                if body != row[0]:
+                    db.execute(
+                        "update projects set body=?,pending=? where id=?",
+                        (body, int(pending), pid),
                     )
-                db.execute(
-                    "update projects set body=?,pending=? where id=?",
-                    (body, int(bool(pending)), pid),
-                )
-                self.audit(db, pid, actor, event)
+                    self.audit(db, pid, actor, event)
 
     def history(self, pid):
         with self.connection() as db:

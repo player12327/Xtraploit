@@ -1,5 +1,6 @@
 """Run on an ephemeral loopback listener with an isolated database."""
 
+import hashlib
 import json
 import os
 import secrets
@@ -66,12 +67,41 @@ def test_cli_live(live):
     assert not cli("lab", "stop")["lab"]
     assert cli("jobs", "run", "app.test", "web.csp")["id"] == 1
     assert cli("reports", "list") == []
+    assert len(cli("posture", "catalog")["controls"]) == 37
+    assert cli("posture", "assess", "examples/posture.json")["id"] == 1
+    assert cli("posture", "show", "1")["summary"]["review"] == 1
+    assert cli("posture", "sarif", "1")["version"] == "2.1.0"
+    assert cli("sbom", "import", "examples/component-inventory.json")["id"] == 1
+    assert cli("sbom", "show", "1")["summary"]["candidate_matches"] == 1
+    assert (
+        cli("traffic", "import", "app.test", "examples/ushark-projection.json")[
+            "summary"
+        ]["record_count"]
+        == 3
+    )
+    assert (
+        cli(
+            "sbom",
+            "standard",
+            "app.test",
+            "cyclonedx",
+            "examples/cyclonedx-subset.json",
+        )["summary"]["components"]
+        == 1
+    )
+    assert cli("triage", "handoff")["disclosure"]
+    assert cli("reports", "create")["id"] == 1
+    assert cli("reports", "create")["id"] == 2
+    assert cli("reports", "diff", "1", "2")["current"] == 2
 
 
 def test_ui(live):
     base, key, _ = live
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        browser = pw.chromium.launch(
+            executable_path=os.getenv("XTRAPLOIT_TEST_CHROMIUM")
+            or shutil.which("chromium")
+        )
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         page.set_default_timeout(5000)
         errors = []
@@ -125,6 +155,34 @@ def test_ui(live):
         expect(page.locator(".pill")).to_have_text(
             ["Review"] * 4, ignore_case=True, timeout=10000
         )
+        nav("Posture")
+        click("New assessment")
+        click("Import")
+        expect(page.locator("main")).to_contain_text("app.test")
+        click("Evidence")
+        expect(page.locator("dialog")).to_contain_text("evidence_sha256")
+        click("Close")
+        nav("Components")
+        click("Import inventory")
+        click("Import")
+        expect(page.locator("main")).to_contain_text("1 components")
+        nav("Traffic")
+        click("Import projection")
+        click("Import")
+        expect(page.locator("main")).to_contain_text("1 frames")
+        click("Evidence")
+        expect(page.locator("dialog")).to_contain_text("projection_sha256")
+        click("Close")
+        nav("Components")
+        click("Standard JSON")
+        click("Import")
+        expect(page.locator("main")).to_contain_text("1 components")
+        nav("Triage")
+        click("Anonymized AI handoff")
+        expect(page.locator("dialog")).to_contain_text(
+            "No external model was contacted"
+        )
+        click("Close")
         nav("Overview")
         expect(page.locator("main h1")).to_have_text("Overview")
         if os.getenv("CAPTURE") == "1":
@@ -136,6 +194,17 @@ def test_ui(live):
         with page.expect_download() as dl:
             click("JSON")
         assert len(json.loads(Path(dl.value.path()).read_text())["findings"]) == 4
+        with page.expect_download() as dl:
+            click("ZIP")
+        checksum = hashlib.sha256(Path(dl.value.path()).read_bytes()).hexdigest()
+        expect(page.locator("dialog")).to_contain_text(checksum)
+        click("Close")
+        click("Create report")
+        click("Compare reports")
+        with page.expect_download() as comparison:
+            click("Download comparison")
+        changes = json.loads(Path(comparison.value.path()).read_text())
+        assert (changes["baseline"], changes["current"]) == (1, 2)
         for name in [
             "Intelligence",
             "Reconnaissance",

@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import __version__
-from .store import Store, empty_project
+from .store import empty_project, open_store
 
 
 class Model(BaseModel):
@@ -43,6 +43,7 @@ def keys():
         token = value["token"]
         role = value["role"]
         projects = value.get("projects", [])
+        project_roles = value.get("project_roles", {})
         if (
             not re.fullmatch("[a-zA-Z0-9_-]{1,40}", actor)
             or role not in ("admin", "analyst", "viewer")
@@ -50,9 +51,21 @@ def keys():
             or token in principals
             or not isinstance(projects, list)
             or any(type(p) is not int or p < 1 for p in projects)
+            or not isinstance(project_roles, dict)
+            or any(
+                k not in {str(p) for p in projects}
+                or v not in ("analyst", "viewer")
+                or (role == "viewer" and v != "viewer")
+                for k, v in project_roles.items()
+            )
         ):
             raise RuntimeError("Invalid principal configuration")
-        principals[token] = {"actor": actor, "role": role, "projects": projects}
+        principals[token] = {
+            "actor": actor,
+            "role": role,
+            "projects": projects,
+            "project_roles": project_roles,
+        }
     return principals
 
 
@@ -65,7 +78,10 @@ def require(request, pid=None, admin=False):
     if (
         (pid is not None and not allowed(u, pid))
         or (admin and u["role"] != "admin")
-        or (request.method != "GET" and u["role"] == "viewer")
+        or (
+            request.method != "GET"
+            and u.get("project_roles", {}).get(str(pid), u["role"]) == "viewer"
+        )
     ):
         raise HTTPException(403, "Permission denied")
     return u["actor"]
@@ -80,15 +96,18 @@ def create_app():
     @asynccontextmanager
     async def lifespan(app):
         app.state.keys = keys()
-        app.state.store = Store(os.getenv("XTRAPLOIT_DB", "state/research.sqlite"))
+        app.state.store = open_store()
         from .engine import worker
 
-        task = asyncio.create_task(worker(app.state.store))
+        task = None
+        if os.getenv("XTRAPLOIT_EMBEDDED_WORKER", "1") == "1":
+            task = asyncio.create_task(worker(app.state.store))
         try:
             yield
         finally:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
     app = FastAPI(
         title="Xtraploit",
@@ -134,8 +153,11 @@ def create_app():
                         {"detail": "Send at most 64 KiB with Content-Length"}, 413
                     )
                 try:
-                    if size != "0":
-                        json.loads(await request.body())
+                    body = await request.body()
+                    if len(body) != int(size) or len(body) > 65536:
+                        return JSONResponse({"detail": "Invalid body length"}, 413)
+                    if body:
+                        json.loads(body)
                 except (ValueError, RecursionError, UnicodeError):
                     return JSONResponse({"detail": "Invalid JSON"}, 422)
         response = await call_next(request)
@@ -180,11 +202,38 @@ def create_app():
             p["reports"] = [
                 {k: v for k, v in r.items() if k != "data"} for r in p["reports"]
             ]
+            # Dedicated bounded snapshot endpoints avoid returning
+            # potentially large evidence payloads on every dashboard refresh.
+            p.pop("assessments", None)
+            p.pop("sboms", None)
+            p.pop("traffic", None)
             return dict(p, history=app.state.store.history(pid))
 
-    from . import detection, engine, inventory, lab, reporting
+    from . import (
+        detection,
+        engine,
+        inventory,
+        lab,
+        posture_api,
+        reporting,
+        sbom_api,
+        signature_api,
+        traffic_api,
+        triage_api,
+    )
 
-    for module in (engine, reporting, detection, lab, inventory):
+    for module in (
+        engine,
+        reporting,
+        detection,
+        lab,
+        inventory,
+        posture_api,
+        sbom_api,
+        signature_api,
+        traffic_api,
+        triage_api,
+    ):
         module.register(app)
     app.mount(
         "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web"

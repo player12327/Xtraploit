@@ -2,17 +2,18 @@
 
 import json
 from html import escape
-from io import BytesIO
-from textwrap import wrap
 from typing import Literal
 
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
-from reportlab.pdfgen import canvas
 
 from .api import require
 from .engine import select
+from .report_bundle import bundle, digest
+from .report_changes import report_changes
 from .store import now
+from .text_pdf import text_pdf
+from .triage import triage
 
 
 def snapshot(p):
@@ -27,7 +28,20 @@ def snapshot(p):
     count = sum(f["status"] == "open" for f in findings)
     hits = sum(r["hit"] and not r["false_positive"] for r in p["rules"])
     summary = f"{len(p['assets'])} registered assets. {count} open findings. {hits} of {len(p['rules'])} detection tests passed both controls."
+    # Only the latest snapshot per target/domain set is frozen in a report.
+    latest_posture = {
+        (row["evidence"]["target"], tuple(row["evidence"]["domains"])): row
+        for row in p.get("assessments", [])
+    }
+    latest_sbom = {row["evidence"]["target"]: row for row in p.get("sboms", [])}
     return {
+        "posture_assessments": list(latest_posture.values()),
+        "component_inventories": list(latest_sbom.values()),
+        "traffic_projections": [
+            {k: v for k, v in r.items() if k != "frames"}
+            for r in {t["target"]: t for t in p.get("traffic", [])}.values()
+        ],
+        "triage": triage(p),
         "project": p["name"],
         "at": now(),
         "summary": summary,
@@ -56,6 +70,30 @@ def lines(data):
             + str(f.get("epss", "unavailable"))
         )
     yield ""
+    yield "Offline posture assessment"
+    for row in data.get("posture_assessments", []):
+        yield f"{row['evidence']['target']} | {row['summary']} | Evidence {row['evidence_sha256']}"
+        for result in row["results"]:
+            if result["status"] != "pass":
+                yield f"{result['status']} | {result['title']} | {result['remediation']}"
+    yield "Component inventory (candidate matches, not confirmed vulnerabilities)"
+    for row in data.get("component_inventories", []):
+        yield f"{row['evidence']['target']} | {row['summary']} | Evidence {row['evidence_sha256']}"
+        for match in row["matches"]:
+            yield f"{match['purl']} | {match['cve']} | Candidate; verify applicability"
+    yield ""
+    yield "Offline traffic evidence"
+    for row in data.get("traffic_projections", []):
+        yield f"{row['target']} | {row['summary']} | {row['qualification']}"
+    if "triage" in data:
+        plan = data["triage"]
+        yield ""
+        yield f"Review queue | {plan['total']} tasks"
+        if plan["truncated"]:
+            yield "Showing the first 100 tasks by review priority."
+        for task in plan["tasks"]:
+            yield f"{task['priority']} | {task['target']} | {task['reference']} | {task['certainty']}"
+            yield task["action"]
     yield "Evidence appendix"
     for key in ("scope", "evidence", "assets", "rules", "simulations"):
         yield key.upper()
@@ -73,25 +111,12 @@ def render(data, fmt):
             + body
             + "</pre>"
         ).encode(), "text/html"
-    out = BytesIO()
-    pdf = canvas.Canvas(out, pagesize=(612, 792))
-    pdf.setTitle("Xtraploit assessment")
-    y = 0
-    for line in lines(data):
-        for text in wrap(line.encode("ascii", "backslashreplace").decode(), 92) or [""]:
-            if y < 42:
-                if y:
-                    pdf.showPage()
-                pdf.setFillColorRGB(0.11, 0.29, 0.54)
-                pdf.setFont("Helvetica-Bold", 14)
-                pdf.drawString(42, 746, "XTRAPLOIT    /    RESEARCH REPORT")
-                pdf.setFont("Courier", 9)
-                pdf.setFillColorRGB(0.08, 0.12, 0.2)
-                y = 714
-            pdf.drawString(42, y, text)
-            y -= 13
-    pdf.save()
-    return out.getvalue(), "application/pdf"
+    if fmt == "pdf":
+        return text_pdf(lines(data)), "application/pdf"
+    if fmt == "zip":
+        files = {f"report.{f}": render(data, f)[0] for f in ("json", "html", "pdf")}
+        return bundle(files), "application/zip"
+    raise ValueError("Unknown report format")
 
 
 def register(app):
@@ -110,9 +135,24 @@ def register(app):
             p["reports"].append(row)
             return {k: v for k, v in row.items() if k != "data"}
 
+    @app.get("/api/projects/{pid}/reports/diff")
+    def diff(pid: int, baseline: int, current: int, request: Request):
+        require(request, pid)
+        with app.state.store.project(pid) as project:
+            reports = project["reports"]
+            left = select(reports, "id", baseline)
+            right = select(reports, "id", current)
+        try:
+            return report_changes(left, right)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.get("/api/projects/{pid}/reports/{rid}.{fmt}")
     def download(
-        pid: int, rid: int, fmt: Literal["pdf", "html", "json"], request: Request
+        pid: int,
+        rid: int,
+        fmt: Literal["pdf", "html", "json", "zip"],
+        request: Request,
     ):
         require(request, pid)
         with app.state.store.project(pid) as p:
@@ -122,6 +162,7 @@ def register(app):
             result,
             media_type=mime,
             headers={
-                "Content-Disposition": f'attachment; filename="xtraploit-{pid}-{rid}.{fmt}"'
+                "X-Report-SHA256": digest(result),
+                "Content-Disposition": f'attachment; filename="xtraploit-{pid}-{rid}.{fmt}"',
             },
         )

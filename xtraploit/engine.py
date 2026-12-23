@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from typing import Literal
 
 from fastapi import HTTPException, Request
@@ -125,14 +126,16 @@ def enqueue(p, run):
 
 
 def advance(store, pid):
-    with store.project(pid) as p:
-        if not any(j["status"] in ("queued", "running") for j in p["jobs"]):
+    # One transaction covers selection AND completion. SQLite serializes
+    # writes; PostgreSQL locks only this project row. Competing workers cannot
+    # create duplicate findings even when both see the ready index.
+    with store.project(pid, "worker", "Queue transition") as p:
+        j = next(
+            (j for j in p["jobs"] if j["status"] in ("queued", "running")),
+            None,
+        )
+        if j is None:
             return False
-        current = next(j for j in p["jobs"] if j["status"] in ("queued", "running"))
-        action = "Started" if current["status"] == "queued" else "Completed"
-        event = f"{action} job #{current['id']} · {current['rule']['id']}"
-    with store.project(pid, "worker", event) as p:
-        j = next(j for j in p["jobs"] if j["status"] in ("queued", "running"))
         scoped(p, j["evidence"]["target"])
         if j["status"] == "queued":
             j["status"] = "running"
@@ -160,11 +163,37 @@ def advance(store, pid):
 async def worker(store):
     while True:
         await asyncio.sleep(0.5)
-        for pid in store.ready():
-            try:
-                advance(store, pid)
-            except Exception:
-                logging.getLogger(__name__).exception("Queue failure, project %s", pid)
+        try:
+            ready = await asyncio.to_thread(store.ready)
+            for pid in ready:
+                try:
+                    await asyncio.to_thread(advance, store, pid)
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Queue failure, project %s", pid
+                    )
+        except Exception:
+            logging.getLogger(__name__).exception("Queue storage unavailable")
+
+
+def install_manifest(p, data, signer=None):
+    if data.id.startswith("web."):
+        raise HTTPException(409, "Reserved namespace")
+    plugins = p["plugins"]
+    for old in plugins.copy():
+        if old["id"] == data.id:
+            if tuple(map(int, old["version"].split("."))) >= tuple(
+                map(int, data.version.split("."))
+            ):
+                raise HTTPException(409, "Increase plugin version")
+            plugins.remove(old)
+    if len(plugins) >= 50:
+        raise HTTPException(409, "Plugin quota reached")
+    row = data.model_dump()
+    if signer is not None:
+        row["verified_signer"] = signer
+    plugins.append(row)
+    return row
 
 
 def register(app):
@@ -176,23 +205,13 @@ def register(app):
 
     @app.post("/api/projects/{pid}/plugins")
     async def install(pid: int, data: Manifest, request: Request):
+        actor = require(request, pid, True)
+        if os.getenv("XTRAPLOIT_REQUIRE_SIGNED_PLUGINS") == "1":
+            raise HTTPException(403, "Signed plugin required")
         with app.state.store.project(
-            pid, require(request, pid, True), "Install " + data.id + " " + data.version
+            pid, actor, "Install " + data.id + " " + data.version
         ) as p:
-            if data.id.startswith("web."):
-                raise HTTPException(409, "Reserved namespace")
-            plugins = p["plugins"]
-            for old in plugins.copy():
-                if old["id"] == data.id:
-                    if tuple(map(int, old["version"].split("."))) >= tuple(
-                        map(int, data.version.split("."))
-                    ):
-                        raise HTTPException(409, "Increase plugin version")
-                    plugins.remove(old)
-            if len(plugins) >= 50:
-                raise HTTPException(409, "Plugin quota reached")
-            plugins.append(data.model_dump())
-            return data
+            return install_manifest(p, data)
 
     @app.delete("/api/projects/{pid}/plugins/{key}")
     async def remove(pid: int, key: str, request: Request):
