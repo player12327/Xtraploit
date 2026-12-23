@@ -64,7 +64,7 @@ def copy_sqlite(source: str, destination: str) -> dict[str, int]:
             db.backup(output, pages=128, progress=progress, sleep=0.05)
             output.execute("PRAGMA journal_mode=DELETE")
             result = _check(output)
-        with temp.open("rb") as stream:
+        with temp.open("r+b") as stream:
             os.fsync(stream.fileno())
         # A hard link publishes the private completed file without replacing an
         # existing destination, even if another operator created it meanwhile.

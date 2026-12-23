@@ -23,7 +23,7 @@ Append these suffixes to /api/projects/{pid}. Viewers can read assigned projects
 | POST /rules | name, kind, source string, simulation ID in simulation, technique. Requires open lab. |
 | DELETE /rules/{id} | Remove a stored test from the current view |
 | POST /reports | Empty JSON object freezes a snapshot |
-| GET /reports/{id}.{format} | Download json, html or pdf |
+| GET /reports/{id}.{format} | Download json, html, pdf or zip with an X-Report-SHA256 checksum header |
 
 NVD import accepts one inner CVE object and chooses the first base score in the newest available family among v4.0, v3.1 and v3.0. It retains the first recognized CWE and whether an Exploit reference tag was supplied. A missing tag cannot establish absence of public material. EPSS is a supplied probability in [0,1]. Advisory associations require analyst review. Imported scores are never recalculated. Reports place open items first and use base score followed by EPSS. For ordering only, unscored TLS and header reviews use 4 and 1 respectively.
 

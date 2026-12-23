@@ -2,7 +2,7 @@
 
 **Offline security evidence review and detection validation · 0.1.0a1**
 
-Start with a list of approved identifiers. Import sanitized captures, run reproducible policy checks and preserve the inputs behind each finding. Test detection ideas with inert events and a benign control. Export the review in JSON, HTML or PDF.
+Start with a list of approved identifiers. Import sanitized captures, run reproducible policy checks and preserve the inputs behind each finding. Test detection ideas with inert events and a benign control. Export the review in JSON, HTML or PDF, or download a [ZIP bundle with offline checksum verification](docs/ENTERPRISE_UPGRADE.md#portable-report-bundles).
 
 This is a workstation alpha. The dashboard and command line share a FastAPI service and SQLite store. The service never contacts the listed assets. Software installation and the optional Docker image pull require access to package registries unless cached locally.
 

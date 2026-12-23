@@ -186,18 +186,40 @@ environment. Before deployment, validate optional dependencies, complete the
 existing quality workflow, test backups and restoration, independently review
 security, and validate monitoring and operating controls.
 
+## Portable report bundles
 
-## Release audit status (2026-12-22)
+Freeze a snapshot in Reports and select ZIP. The bundle contains report.json,
+report.html, report.pdf and manifest.json. Each file represents the same stored
+snapshot. The manifest records byte counts and SHA-256 digests for the three
+reports. The JSON file contains the complete frozen snapshot, including the
+bounded review queue. The PDF uses escaped characters outside printable ASCII.
+Use HTML to read multilingual text. The ZIP contains sensitive project data
+in plaintext. Store it in an access-controlled location.
 
-The GitHub quality run on commit `46bd9e48` passed formatting, lint, mypy,
-frontend component tests, the main pytest job (52 passed, two skipped),
-and the enterprise integration tests using a disposable PostgreSQL database.
-Both dependency audit steps flagged Pillow 13.0.0 (CVE-2026-137940), a transitive
-dependency of the existing ReportLab PDF exporter. The audit reported no fixed
-version. [PyPI](https://pypi.org/project/pillow/) showed 13.0.0 as the published
-release at review time; [the Debian advisory](https://security-tracker.debian.org/tracker/CVE-2026-137940)
-identifies 13.1.0 as the upstream fix threshold. Do not suppress the audit
-or assume a distribution-specific patch is present in the PyPI wheel.
-The PDF exporter creates text-only documents and does not accept source images,
-but this does not remove the dependency finding. Release remains blocked until
-a verified fixed dependency can be locked and the complete workflow succeeds.
+Keep the displayed ZIP checksum separately. For automated downloads the API
+returns the same checksum in the X-Report-SHA256 response header. To check a
+file offline with a separately retained checksum, use the following command
+after replacing EXPECTED_DIGEST with the 64-character value.
+
+```sh
+xtraploit reports verify xtraploit-1-1.zip --sha256 EXPECTED_DIGEST
+```
+
+A successful check exits with code zero. A failed check exits nonzero. Without
+--sha256 the command checks only internal consistency and reports matched=false.
+Anyone who can replace the ZIP can also replace its manifest. Keep the expected
+digest in a separate trusted record. This is not a digital signature. Verification
+accepts only the original, unmodified archive layout up to 8 MiB and never
+extracts or executes the contents. Repacking the ZIP will fail verification.
+
+## Dependency and portability checks
+
+The old ReportLab exporter pulled in Pillow, blocking the dependency audit on
+commit 0f95e720. The text-only PDF writer now uses the standard library. Both
+packages were removed from the core lockfile. The core and enterprise audits
+remain mandatory. Track the latest workflow results before deploying.
+
+CI includes focused Python 3.14 checks on Windows and macOS covering CLI startup,
+SQLite recovery, PDF and ZIP exports, and project access rules. Ubuntu runs
+the full test suite, including Chromium and the Docker fixture, plus a separate
+PostgreSQL integration job. Hosted checks do not validate a specific workstation.

@@ -1,5 +1,6 @@
 """Run on an ephemeral loopback listener with an isolated database."""
 
+import hashlib
 import json
 import os
 import secrets
@@ -89,6 +90,7 @@ def test_cli_live(live):
         == 1
     )
     assert cli("triage", "handoff")["disclosure"]
+    assert cli("reports", "create")["id"] == 1
 
 
 def test_ui(live):
@@ -187,6 +189,11 @@ def test_ui(live):
         with page.expect_download() as dl:
             click("JSON")
         assert len(json.loads(Path(dl.value.path()).read_text())["findings"]) == 4
+        with page.expect_download() as dl:
+            click("ZIP")
+        checksum = hashlib.sha256(Path(dl.value.path()).read_bytes()).hexdigest()
+        expect(page.locator("dialog")).to_contain_text(checksum)
+        click("Close")
         for name in [
             "Intelligence",
             "Reconnaissance",

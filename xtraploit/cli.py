@@ -442,3 +442,25 @@ def backup_sqlite(ctx: typer.Context, source: str, destination: str):
 def restore_sqlite(ctx: typer.Context, source: str, destination: str):
     """Recover a trusted backup to a new file, without replacing a live database."""
     _copy_database(ctx, source, destination)
+
+
+@groups["reports"].command("create")
+def create_report(ctx: typer.Context):
+    """Freeze a review snapshot in the selected project."""
+    show(ctx, call(ctx, "/reports", {}))
+
+
+@groups["reports"].command("verify")
+def verify_report(
+    ctx: typer.Context,
+    file: typer.FileBinaryRead,
+    sha256: str | None = typer.Option(None, "--sha256"),
+):
+    """Check a ZIP offline, optionally against an independently retained digest."""
+    from .report_bundle import LIMIT, verify
+
+    try:
+        result = verify(file.read(LIMIT + 1), sha256)
+    except (ValueError, OSError) as exc:
+        raise typer.BadParameter("Report bundle verification failed") from exc
+    show(ctx, result)

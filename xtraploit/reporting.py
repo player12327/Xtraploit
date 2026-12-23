@@ -2,17 +2,16 @@
 
 import json
 from html import escape
-from io import BytesIO
-from textwrap import wrap
 from typing import Literal
 
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
-from reportlab.pdfgen import canvas
 
 from .api import require
 from .engine import select
+from .report_bundle import bundle, digest
 from .store import now
+from .text_pdf import text_pdf
 from .triage import triage
 
 
@@ -85,6 +84,15 @@ def lines(data):
     yield "Offline traffic evidence"
     for row in data.get("traffic_projections", []):
         yield f"{row['target']} | {row['summary']} | {row['qualification']}"
+    if "triage" in data:
+        plan = data["triage"]
+        yield ""
+        yield f"Review queue | {plan['total']} tasks"
+        if plan["truncated"]:
+            yield "Showing the first 100 tasks by review priority."
+        for task in plan["tasks"]:
+            yield f"{task['priority']} | {task['target']} | {task['reference']} | {task['certainty']}"
+            yield task["action"]
     yield "Evidence appendix"
     for key in ("scope", "evidence", "assets", "rules", "simulations"):
         yield key.upper()
@@ -102,25 +110,12 @@ def render(data, fmt):
             + body
             + "</pre>"
         ).encode(), "text/html"
-    out = BytesIO()
-    pdf = canvas.Canvas(out, pagesize=(612, 792))
-    pdf.setTitle("Xtraploit assessment")
-    y = 0
-    for line in lines(data):
-        for text in wrap(line.encode("ascii", "backslashreplace").decode(), 92) or [""]:
-            if y < 42:
-                if y:
-                    pdf.showPage()
-                pdf.setFillColorRGB(0.11, 0.29, 0.54)
-                pdf.setFont("Helvetica-Bold", 14)
-                pdf.drawString(42, 746, "XTRAPLOIT    /    RESEARCH REPORT")
-                pdf.setFont("Courier", 9)
-                pdf.setFillColorRGB(0.08, 0.12, 0.2)
-                y = 714
-            pdf.drawString(42, y, text)
-            y -= 13
-    pdf.save()
-    return out.getvalue(), "application/pdf"
+    if fmt == "pdf":
+        return text_pdf(lines(data)), "application/pdf"
+    if fmt == "zip":
+        files = {f"report.{f}": render(data, f)[0] for f in ("json", "html", "pdf")}
+        return bundle(files), "application/zip"
+    raise ValueError("Unknown report format")
 
 
 def register(app):
@@ -141,7 +136,10 @@ def register(app):
 
     @app.get("/api/projects/{pid}/reports/{rid}.{fmt}")
     def download(
-        pid: int, rid: int, fmt: Literal["pdf", "html", "json"], request: Request
+        pid: int,
+        rid: int,
+        fmt: Literal["pdf", "html", "json", "zip"],
+        request: Request,
     ):
         require(request, pid)
         with app.state.store.project(pid) as p:
@@ -151,6 +149,7 @@ def register(app):
             result,
             media_type=mime,
             headers={
-                "Content-Disposition": f'attachment; filename="xtraploit-{pid}-{rid}.{fmt}"'
+                "X-Report-SHA256": digest(result),
+                "Content-Disposition": f'attachment; filename="xtraploit-{pid}-{rid}.{fmt}"',
             },
         )

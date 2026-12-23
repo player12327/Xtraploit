@@ -844,7 +844,7 @@ actions.deleteRule = (id) =>
 
 pages.Reports = [
   "Reports",
-  "Freeze current findings and evidence, then export the same snapshot in three formats.",
+  "Download a frozen report or choose ZIP for all formats and a checksum manifest.",
   () =>
     card(
       "Report archive",
@@ -858,7 +858,7 @@ pages.Reports = [
           "<p>" +
           esc(r.summary) +
           "</p></div>" +
-          ["pdf", "html", "json"]
+          ["pdf", "html", "json", "zip"]
             .map((fmt) =>
               btn(fmt.toUpperCase(), "download:" + r.id + "." + fmt),
             )
@@ -869,15 +869,27 @@ pages.Reports = [
 ];
 actions.report = () => api(path() + "/reports", {});
 actions.download = async (name) => {
+  const project = pid;
   const r = await fetch(path() + "/reports/" + name, {
     headers: { Authorization: "Bearer " + token },
   });
   if (!r.ok) throw Error("Unable to export report");
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(await r.blob());
-  a.download = "xtraploit-" + pid + "-" + name;
+  const blob = await r.blob();
+  if (!token || project !== pid) return;
+  a.href = URL.createObjectURL(blob);
+  a.download = "xtraploit-" + project + "-" + name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  if (name.endsWith(".zip")) {
+    const hash = r.headers.get("X-Report-SHA256");
+    if (hash && /^[0-9a-f]{64}$/.test(hash))
+      modal(
+        "Report bundle checksum",
+        "<p>Keep this SHA-256 value separately to verify the ZIP file later.</p>" +
+          "<pre>" + esc(hash) + "</pre>",
+      );
+  }
 };
 
 
