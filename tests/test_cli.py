@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from xtraploit.cli import app
@@ -13,8 +14,16 @@ def test_cli(monkeypatch):
     assert "secret" not in result.output
     assert json.loads(result.output)["base"].endswith(":8766")
     assert runner.invoke(app, ["--json", "version"]).exit_code == 0
-    assert runner.invoke(app, ["--show-completion", "bash"]).exit_code == 0
     assert runner.invoke(app, ["--project", "0", "doctor"]).exit_code != 0
+
+
+@pytest.mark.parametrize("shell", ["bash", "zsh", "powershell"])
+def test_shell_completion(monkeypatch, shell):
+    # Hosted runners do not always have an interactive parent shell.
+    monkeypatch.setattr("shellingham.detect_shell", lambda: (shell, shell))
+    result = CliRunner().invoke(app, ["--show-completion"])
+    assert result.exit_code == 0, result.output
+    assert f"complete_{shell}" in result.output
 
 
 def test_sqlite_recovery_commands(tmp_path):
