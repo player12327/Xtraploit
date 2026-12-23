@@ -43,7 +43,7 @@ def report_changes(baseline, current):
         )
     old, new = _assessments(left), _assessments(right)
     coverage = []
-    controls = []
+    controls: list[dict] = []
     for key in sorted(old.keys() | new.keys()):
         scope = {"target": key[0], "domains": list(key[1])}
         if key not in old or key not in new:
