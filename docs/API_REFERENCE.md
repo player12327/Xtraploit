@@ -22,8 +22,18 @@ Append these suffixes to /api/projects/{pid}. Viewers can read assigned projects
 | POST /simulations | platform, arch and event, requires open lab |
 | POST /rules | name, kind, source string, simulation ID in simulation, technique. Requires open lab. |
 | DELETE /rules/{id} | Remove a stored test from the current view |
+| GET /reports/diff?baseline=1&current=2 | Compare frozen finding status, controls and coverage within one project |
 | POST /reports | Empty JSON object freezes a snapshot |
 | GET /reports/{id}.{format} | Download json, html, pdf or zip with an X-Report-SHA256 checksum header |
+
+Report comparisons require two existing IDs in increasing order. Readers need
+access to the project. Missing IDs return 404 and reversed or identical IDs
+return 422. Findings use stable project IDs. Added and missing rows are
+separate from resolved and reopened findings. Controls are matched by target,
+domain set and catalog version. An unknown observation is distinguished from
+a failed control. New or missing scopes and incompatible catalogs appear under
+coverage. Counts include changes only. Raw assets, jobs, traffic and source
+evidence are excluded from the comparison.
 
 NVD import accepts one inner CVE object and chooses the first base score in the newest available family among v4.0, v3.1 and v3.0. It retains the first recognized CWE and whether an Exploit reference tag was supplied. A missing tag cannot establish absence of public material. EPSS is a supplied probability in [0,1]. Advisory associations require analyst review. Imported scores are never recalculated. Reports place open items first and use base score followed by EPSS. For ordering only, unscored TLS and header reviews use 4 and 1 respectively.
 

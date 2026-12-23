@@ -450,6 +450,12 @@ def create_report(ctx: typer.Context):
     show(ctx, call(ctx, "/reports", {}))
 
 
+@groups["reports"].command("diff")
+def diff_reports(ctx: typer.Context, baseline: int, current: int):
+    """Compare finding status and control evidence across two frozen reports."""
+    show(ctx, call(ctx, f"/reports/diff?baseline={baseline}&current={current}"))
+
+
 @groups["reports"].command("verify")
 def verify_report(
     ctx: typer.Context,

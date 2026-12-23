@@ -21,6 +21,25 @@ uv run xtraploit serve
 
 Open **http://127.0.0.1:8765** and paste the key into the local sign-in form. Create a project allowing `app.test`. In Assets, choose **Import evidence** and submit the included synthetic capture. In Campaigns, run the four built-in checks. Use Jobs to inspect evidence and Intelligence to track resolution. Use Reports to freeze and download a review. See the [quickstart](docs/QUICKSTART.md) for the complete lab exercise.
 
+## Windows desktop
+
+With Python 3.14 and uv installed, run `uv sync --locked --python 3.14` once
+from the source directory. Double-click **Start-Xtraploit.cmd** to start a
+single-user session. When startup succeeds, open http://127.0.0.1:8765 and
+paste the private key displayed in that window. Stop with Ctrl+C. Each launch
+creates a fresh key and reuses **state/desktop.sqlite** under this checkout.
+The launcher ignores inherited PostgreSQL and API principal settings. It
+does not install a background service. Use the normal CLI for shared setups.
+
+## Compare frozen reports
+
+In Reports, create a baseline and a later snapshot. Choose **Compare reports**
+and download the JSON comparison. The CLI equivalent is
+`xtraploit --project 1 --json reports diff 1 2`. Only finding status and
+control evidence are compared. Missing data never counts as remediation.
+A recorded resolution reflects the project status and requires independent
+confirmation. See [API reference](docs/API_REFERENCE.md) for details.
+
 ## What ships
 
 - Nineteen dashboard views, keyboard navigation via Ctrl or Command K, contextual help and recent events.

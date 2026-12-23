@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from .api import require
 from .engine import select
 from .report_bundle import bundle, digest
+from .report_changes import report_changes
 from .store import now
 from .text_pdf import text_pdf
 from .triage import triage
@@ -133,6 +134,18 @@ def register(app):
                 raise HTTPException(413, "Report quota exceeded")
             p["reports"].append(row)
             return {k: v for k, v in row.items() if k != "data"}
+
+    @app.get("/api/projects/{pid}/reports/diff")
+    def diff(pid: int, baseline: int, current: int, request: Request):
+        require(request, pid)
+        with app.state.store.project(pid) as project:
+            reports = project["reports"]
+            left = select(reports, "id", baseline)
+            right = select(reports, "id", current)
+        try:
+            return report_changes(left, right)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.get("/api/projects/{pid}/reports/{rid}.{fmt}")
     def download(

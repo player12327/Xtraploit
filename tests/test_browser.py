@@ -91,12 +91,17 @@ def test_cli_live(live):
     )
     assert cli("triage", "handoff")["disclosure"]
     assert cli("reports", "create")["id"] == 1
+    assert cli("reports", "create")["id"] == 2
+    assert cli("reports", "diff", "1", "2")["current"] == 2
 
 
 def test_ui(live):
     base, key, _ = live
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        browser = pw.chromium.launch(
+            executable_path=os.getenv("XTRAPLOIT_TEST_CHROMIUM")
+            or shutil.which("chromium")
+        )
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         page.set_default_timeout(5000)
         errors = []
@@ -194,6 +199,12 @@ def test_ui(live):
         checksum = hashlib.sha256(Path(dl.value.path()).read_bytes()).hexdigest()
         expect(page.locator("dialog")).to_contain_text(checksum)
         click("Close")
+        click("Create report")
+        click("Compare reports")
+        with page.expect_download() as comparison:
+            click("Download comparison")
+        changes = json.loads(Path(comparison.value.path()).read_text())
+        assert (changes["baseline"], changes["current"]) == (1, 2)
         for name in [
             "Intelligence",
             "Reconnaissance",

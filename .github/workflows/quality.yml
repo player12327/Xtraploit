@@ -62,7 +62,7 @@ jobs:
       - name: Check CLI, recovery, reporting and API policy
         run: >-
           uv run --no-sync pytest -q tests/test_cli.py tests/test_recovery.py
-          tests/test_reports.py tests/test_bundles.py tests/test_policy.py
+          tests/test_reports.py tests/test_bundles.py tests/test_policy.py tests/test_report_changes.py
   enterprise:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -28,6 +28,7 @@ xtraploit lab capture
 xtraploit lab stop
 xtraploit reports list
 xtraploit reports create
+xtraploit --json reports diff 1 2
 xtraploit reports verify xtraploit-1-1.zip --sha256 EXPECTED_DIGEST
 ```
 

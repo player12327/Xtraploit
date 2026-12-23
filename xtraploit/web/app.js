@@ -865,8 +865,13 @@ pages.Reports = [
             .join(""),
       ),
     ),
-  () => (write() ? btn("Create report", "report", "primary") : ""),
+  () =>
+    '<div class="row">' +
+    (p.reports.length >= 2 ? btn("Compare reports", "reportdiff") : "") +
+    (write() ? btn("Create report", "report", "primary") : "") +
+    "</div>",
 ];
+actions.reportdiff = () => comparison("Compare reports", "/reports", p.reports);
 actions.report = () => api(path() + "/reports", {});
 actions.download = async (name) => {
   const project = pid;
